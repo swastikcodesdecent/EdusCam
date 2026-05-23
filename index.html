@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduScan — Smart QR Attendance Ecosystem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ─── NAV ─── -->
+<nav id="navbar">
+  <div class="nav-inner">
+    <div class="nav-brand">
+      <div class="brand-icon"><span class="qr-dot"></span><span class="qr-dot"></span><span class="qr-dot"></span><span class="qr-dot"></span></div>
+      <span class="brand-text">EduScan</span>
+    </div>
+    <ul class="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#workflow">Workflow</a></li>
+      <li><a href="#security">Security</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <button class="btn-nav-cta" id="navLoginBtn">Attendance Portal</button>
+    <button class="hamburger" id="hamburger" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="mobile-menu" id="mobileMenu">
+    <a href="#features">Features</a>
+    <a href="#workflow">Workflow</a>
+    <a href="#security">Security</a>
+    <a href="#contact">Contact</a>
+    <button class="btn-nav-cta" onclick="openLoginModal()">Attendance Portal</button>
+  </div>
+</nav>
+
+<!-- ─── HERO ─── -->
+<section id="hero">
+  <div class="hero-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="grid-overlay"></div>
+  </div>
+  <div class="hero-content">
+    <div class="hero-badge reveal">
+      <span class="badge-dot"></span>
+      Next-Gen School Identity Platform
+    </div>
+    <h1 class="hero-title reveal">
+      QR Identities.<br>
+      <span class="gradient-text">Dual-Stage</span><br>
+      Attendance.
+    </h1>
+    <p class="hero-sub reveal">
+      EduScan replaces physical ID cards with secure QR identities. Gate verification by guards + classroom confirmation by teachers — attendance is only finalized after both scans pass.
+    </p>
+    <div class="hero-actions reveal">
+      <button class="btn-primary" id="heroLoginBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Attendance Portal
+      </button>
+      <button class="btn-ghost" onclick="document.getElementById('workflow').scrollIntoView({behavior:'smooth'})">
+        See How It Works
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+    <div class="hero-stats reveal">
+      <div class="stat-item">
+        <span class="stat-num" data-target="12400">0</span>
+        <span class="stat-label">Students Registered</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-item">
+        <span class="stat-num" data-target="98">0</span><span class="stat-suffix">%</span>
+        <span class="stat-label">Scan Accuracy</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-item">
+        <span class="stat-num" data-target="340">0</span>
+        <span class="stat-label">Classrooms Active</span>
+      </div>
+    </div>
+  </div>
+ 
+  </div>
+</section>
+
+<!-- ─── FEATURES ─── -->
+<section id="features">
+  <div class="section-header reveal">
+    <div class="section-tag">Core Features</div>
+    <h2>Built for Modern Schools</h2>
+    <p>Every feature engineered for speed, accuracy, and zero friction</p>
+  </div>
+  <div class="features-grid">
+    <div class="feat-card reveal" style="--delay:0s">
+      <div class="feat-icon blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></div>
+      <h3>QR Identity Cards</h3>
+      <p>Every student gets a unique, encrypted QR code linked to their admission number — replacing physical ID cards permanently.</p>
+    </div>
+    <div class="feat-card reveal" style="--delay:.08s">
+      <div class="feat-icon cyan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+      <h3>Dual-Stage Verification</h3>
+      <p>Guard scans at gate. Teacher scans in class. Attendance is only finalized when both stages are confirmed — eliminating proxy attendance.</p>
+    </div>
+    <div class="feat-card reveal" style="--delay:.16s">
+      <div class="feat-icon violet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+      <h3>Real-Time Logs</h3>
+      <p>Timestamped scan logs for every gate entry and classroom confirmation. Searchable attendance history with CSV export support.</p>
+    </div>
+    <div class="feat-card reveal" style="--delay:.24s">
+      <div class="feat-icon green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+      <h3>Role-Based Access</h3>
+      <p>Admins, teachers, and guards each have distinct dashboards with relevant permissions. Firebase-ready authentication layer built-in.</p>
+    </div>
+    <div class="feat-card reveal" style="--delay:.32s">
+      <div class="feat-icon orange"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+      <h3>Analytics Dashboard</h3>
+      <p>Class-wise attendance summaries, daily trends, chronic absentee alerts, and guardian notification integration all in one view.</p>
+    </div>
+    <div class="feat-card reveal" style="--delay:.4s">
+      <div class="feat-icon pink"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div>
+      <h3>Mobile-First Scanning</h3>
+      <p>Camera-based QR scanning works on any modern smartphone. No special hardware required — teachers and guards use their own devices.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─── WORKFLOW ─── -->
+<section id="workflow">
+  <div class="section-header reveal">
+    <div class="section-tag">How It Works</div>
+    <h2>The Dual-Stage Flow</h2>
+    <p>Four simple steps from school gate to attendance confirmation</p>
+  </div>
+  <div class="workflow-track">
+    <div class="workflow-line"></div>
+    <div class="wf-step reveal" style="--delay:0s">
+      <div class="wf-num">01</div>
+      <div class="wf-card">
+        <div class="wf-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+        <h4>Student Registration</h4>
+        <p>Admin or teacher registers the student — name, class, roll no., admission no., guardian contacts. A unique QR identity card is generated instantly.</p>
+        <span class="wf-role admin">Admin / Teacher</span>
+      </div>
+    </div>
+    <div class="wf-step reveal" style="--delay:.1s">
+      <div class="wf-num">02</div>
+      <div class="wf-card">
+        <div class="wf-icon guard"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <h4>Gate Entry Scan</h4>
+        <p>School guard scans the student's QR at the main gate. The system logs the entry timestamp and marks Stage 1 complete for the day.</p>
+        <span class="wf-role guard">Gate Guard</span>
+      </div>
+    </div>
+    <div class="wf-step reveal" style="--delay:.2s">
+      <div class="wf-num">03</div>
+      <div class="wf-card">
+        <div class="wf-icon teacher"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+        <h4>Classroom Verification</h4>
+        <p>Once in class, the assigned teacher scans the same QR. If Stage 1 (gate scan) is missing, the system raises a warning and blocks Stage 2 completion.</p>
+        <span class="wf-role teacher">Class Teacher</span>
+      </div>
+    </div>
+    <div class="wf-step reveal" style="--delay:.3s">
+      <div class="wf-num">04</div>
+      <div class="wf-card">
+        <div class="wf-icon confirm"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+        <h4>Attendance Finalized</h4>
+        <p>Both stages confirmed — attendance is marked complete with full timestamps. Parents receive automated SMS/notification via the guardian numbers on file.</p>
+        <span class="wf-role confirm">System</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── SECURITY ─── -->
+<section id="security">
+  <div class="section-header reveal">
+    <div class="section-tag">Security Architecture</div>
+    <h2>Zero-Trust Attendance</h2>
+    <p>Layered verification ensures no attendance can be faked at any stage</p>
+  </div>
+  <div class="security-grid">
+    <div class="sec-card reveal">
+      <div class="sec-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+      <h4>Encrypted QR Payload</h4>
+      <p>Each QR code encodes a unique student ID + school salt. Raw scanning without the EduScan system returns meaningless data.</p>
+    </div>
+    <div class="sec-card reveal" style="--delay:.08s">
+      <div class="sec-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+      <h4>Time-Bound Scans</h4>
+      <p>Gate scans are valid only within school entry hours. Teacher scans must occur after gate scan — temporal order is enforced by the system.</p>
+    </div>
+    <div class="sec-card reveal" style="--delay:.16s">
+      <div class="sec-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+      <h4>Duplicate Detection</h4>
+      <p>Any second scan for the same stage on the same day triggers a duplicate warning. The log retains both events for audit trail.</p>
+    </div>
+    <div class="sec-card reveal" style="--delay:.24s">
+      <div class="sec-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+      <h4>Role Isolation</h4>
+      <p>Guards cannot mark classroom attendance. Teachers cannot override gate logs. Admin has read-only audit access to all events.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ─── CONTACT ─── -->
+<section id="contact">
+  <div class="contact-inner contact-info-only reveal">
+    <div class="contact-left">
+      <div class="section-tag">Get Started</div>
+      <h2>Ready to Deploy<br>EduScan?</h2>
+      <p>Contact us for a demo deployment in your school. We handle setup, training, and Firebase integration.</p>
+      <div class="contact-features">
+        <div class="cf-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Free demo for schools under 500 students</div>
+        <div class="cf-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> 24/7 technical support</div>
+        <div class="cf-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Firebase + SMS gateway integration</div>
+        <div class="cf-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Custom QR card printing service</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ─── FOOTER ─── -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div class="nav-brand">
+        <div class="brand-icon"><span class="qr-dot"></span><span class="qr-dot"></span><span class="qr-dot"></span><span class="qr-dot"></span></div>
+        <span class="brand-text">EduScan</span>
+      </div>
+      <p>Smart QR-based attendance for modern schools. Dual-stage. Tamper-proof. Firebase-ready.</p>
+    </div>
+    <div class="footer-links">
+      <div class="fl-col"><strong>Product</strong><a href="#">Features</a><a href="#">Workflow</a><a href="#">Security</a><a href="#">Pricing</a></div>
+      <div class="fl-col"><strong>Support</strong><a href="#">Documentation</a><a href="#">API Reference</a><a href="#">Contact</a></div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2025 EduScan Technologies. Built for the modern school.</span>
+  </div>
+</footer>
+
+<!-- ─── LOGIN MODAL ─── -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeLoginModal()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <div class="modal-header">
+      <div class="nav-brand mb-4">
+        <div class="brand-icon"><span class="qr-dot"></span><span class="qr-dot"></span><span class="qr-dot"></span><span class="qr-dot"></span></div>
+        <span class="brand-text">EduScan</span>
+      </div>
+      <h3>Attendance Portal</h3>
+      <p>Sign in with your school credentials</p>
+    </div>
+    <div class="role-tabs">
+      <button class="role-tab active" data-role="teacher">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        Teacher
+      </button>
+      <button class="role-tab" data-role="guard">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Guard
+      </button>
+
+    </div>
+
+    <!-- TEACHER PANEL -->
+    <div class="role-panel" id="role-teacher">
+      <div class="cred-note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Credentials assigned by your school admin
+      </div>
+      <div class="form-group"><label>School Email</label><input type="email" id="teacher-email" placeholder="teacher@school.edu.in" autocomplete="off"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="teacher-pass" placeholder="••••••••"></div>
+      <button class="btn-submit" onclick="handleTeacherLogin()">Sign In as Teacher</button>
+    </div>
+
+    <!-- GUARD PANEL -->
+    <div class="role-panel hidden" id="role-guard">
+      <div class="cred-note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Credentials assigned by your school admin
+      </div>
+      <div class="form-group"><label>Guard ID</label><input type="text" id="guard-id" placeholder="GRD-001" autocomplete="off"></div>
+      <div class="form-group"><label>PIN</label><input type="password" id="guard-pin" placeholder="4-digit PIN" maxlength="4"></div>
+      <button class="btn-submit guard-btn" onclick="handleGuardLogin()">Sign In as Guard</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ─── TOAST ─── -->
+<div id="toast-container"></div>
+
+<!-- ── Firebase module bootstrap (app.js reads window.FS after this) ── -->
+<script type="module">
+  // This tiny module script kicks off the Firebase import inside app.js.
+  // No changes needed here — edit firebaseConfig inside app.js instead.
+</script>
+
+<script>
+  /* ── Stub modal helpers so inline onclick attributes work before app.js loads ── */
+  function openLoginModal() {
+    var modal = document.getElementById('loginModal');
+    if (modal) modal.classList.add('open');
+  }
+  function closeLoginModal() {
+    var modal = document.getElementById('loginModal');
+    if (modal) modal.classList.remove('open');
+  }
+</script>
+
+<script src="app.js"></script>
+</body>
+</html>

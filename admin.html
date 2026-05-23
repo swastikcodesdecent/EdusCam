@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduScan — Admin Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<!-- ══ FIREBASE SDK ══ -->
+<script type="module">
+  // ─────────────────────────────────────────────────────────────────
+  //  🔴 REPLACE THESE VALUES WITH YOUR OWN FIREBASE PROJECT CONFIG
+  //     Firebase Console → Project Settings → Your Apps → Web App
+  // ─────────────────────────────────────────────────────────────────
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, collection, addDoc, getDocs, doc, setDoc, deleteDoc, query, where, orderBy, onSnapshot, serverTimestamp }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+  const firebaseConfig = {
+     apiKey: "AIzaSyDekYYXOAJITwKgghbwf4dAlvjmtHpDAzI",
+    authDomain: "eduscan1-175b4.firebaseapp.com",
+    projectId: "eduscan1-175b4",
+    storageBucket: "eduscan1-175b4.firebasestorage.app",
+    messagingSenderId: "433751393380",
+    appId: "1:433751393380:web:15cd331408b47926140b71",
+    measurementId: "G-EQ5FDV33G6"
+  };
+
+  const app  = initializeApp(firebaseConfig);
+  const db   = getFirestore(app);
+  const auth = getAuth(app);
+
+  // ── Expose to global scope so non-module scripts can call them ──
+  window.FS = {
+    db, auth,
+    collection, addDoc, getDocs, doc, setDoc, deleteDoc,
+    query, where, orderBy, onSnapshot, serverTimestamp,
+    signInWithEmailAndPassword, signOut, onAuthStateChanged
+  };
+
+  // ── Auth guard: redirect if not admin ──
+  onAuthStateChanged(auth, async (user) => {
+    document.getElementById('auth-loading').style.display = 'none';
+    if (user) {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+      window._adminEmail = user.email;
+      document.getElementById('adminEmailDisplay').textContent = user.email;
+      await loadAllData();
+    } else {
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('dashboard').classList.add('hidden');
+    }
+  });
+</script>
+
+<style>
+/* ─── DESIGN TOKENS (matches EduScan style) ─── */
+:root {
+  color-scheme: dark;
+  --bg:      #060c1a;
+  --bg2:     #0a1224;
+  --bg3:     #0f1a32;
+  --surface: rgba(255,255,255,0.04);
+  --surface2:rgba(255,255,255,0.07);
+  --surface3:rgba(255,255,255,0.11);
+  --border:  rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.14);
+  --blue:    #3b82f6;
+  --blue-l:  #60a5fa;
+  --cyan:    #06b6d4;
+  --violet:  #8b5cf6;
+  --green:   #22c55e;
+  --orange:  #f97316;
+  --red:     #ef4444;
+  --pink:    #ec4899;
+  --text:    #f0f6ff;
+  --muted:   rgba(240,246,255,.55);
+  --dim:     rgba(240,246,255,.28);
+  --radius:  14px;
+  --rsm:     8px;
+  --font-d:  'Syne', sans-serif;
+  --font-b:  'DM Sans', sans-serif;
+  --tr:      .2s cubic-bezier(.4,0,.2,1);
+  --shadow:  0 8px 32px rgba(0,0,0,.45);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;font-size:16px}
+body{background:var(--bg);color:var(--text);font-family:var(--font-b);line-height:1.65;overflow-x:hidden;min-height:100vh}
+a{color:inherit;text-decoration:none}
+input,select,textarea,button{font-family:var(--font-b);font-size:.9rem;background:none;border:none;outline:none;color:var(--text)}
+button{cursor:pointer}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:rgba(59,130,246,.35);border-radius:4px}
+.hidden{display:none!important}
+
+/* ─── LOGIN SCREEN ─── */
+#login-screen {
+  min-height:100vh; display:flex; align-items:center; justify-content:center;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(59,130,246,.14) 0%, transparent 70%), var(--bg);
+}
+.login-card {
+  background:var(--bg2); border:1px solid var(--border2); border-radius:20px;
+  padding:2.5rem; width:100%; max-width:400px; box-shadow:var(--shadow);
+}
+.login-brand { display:flex; align-items:center; gap:.7rem; margin-bottom:1.8rem }
+.brand-icon  { display:grid; grid-template-columns:1fr 1fr; gap:3px; width:22px; height:22px }
+.qr-dot      { background:var(--blue); border-radius:2px; width:9px; height:9px }
+.brand-text  { font-family:var(--font-d); font-size:1.2rem; font-weight:700 }
+.login-title { font-family:var(--font-d); font-size:1.5rem; font-weight:700; margin-bottom:.4rem }
+.login-sub   { color:var(--muted); font-size:.85rem; margin-bottom:1.8rem }
+.form-group  { margin-bottom:1rem }
+.form-group label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:.4rem; font-weight:500; letter-spacing:.03em; text-transform:uppercase }
+.form-group input, .form-group select {
+  width:100%; padding:.7rem 1rem; border-radius:var(--rsm);
+  background:var(--surface2); border:1px solid var(--border2);
+  color:var(--text); transition:border-color var(--tr);
+}
+.form-group input:focus, .form-group select:focus { border-color:var(--blue) }
+.btn-primary {
+  width:100%; padding:.8rem; border-radius:var(--rsm);
+  background:linear-gradient(135deg,var(--blue),#1d4ed8);
+  color:#fff; font-weight:600; font-size:.95rem;
+  transition:opacity var(--tr), transform var(--tr);
+  margin-top:.5rem;
+}
+.btn-primary:hover { opacity:.9; transform:translateY(-1px) }
+.login-error { color:var(--red); font-size:.8rem; margin-top:.5rem; min-height:1rem }
+
+/* ─── DASHBOARD LAYOUT ─── */
+#dashboard { display:flex; min-height:100vh }
+
+/* ─── SIDEBAR ─── */
+.sidebar {
+  width:240px; flex-shrink:0; background:var(--bg2); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; position:sticky; top:0; height:100vh; overflow-y:auto;
+}
+.sb-brand { padding:1.5rem 1.4rem 1rem; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:.7rem }
+.sb-brand .brand-text { font-family:var(--font-d); font-weight:700; font-size:1.05rem }
+.sb-section { padding:.9rem 1rem .3rem; font-size:.68rem; color:var(--dim); text-transform:uppercase; letter-spacing:.1em; font-weight:600 }
+.sb-link {
+  display:flex; align-items:center; gap:.7rem; padding:.65rem 1rem; margin:.1rem .6rem;
+  border-radius:var(--rsm); color:var(--muted); font-size:.88rem; font-weight:500;
+  transition:background var(--tr), color var(--tr); cursor:pointer;
+}
+.sb-link svg { flex-shrink:0; opacity:.6 }
+.sb-link:hover { background:var(--surface2); color:var(--text) }
+.sb-link.active { background:rgba(59,130,246,.15); color:var(--blue-l); }
+.sb-link.active svg { opacity:1 }
+.sb-footer { margin-top:auto; padding:1rem; border-top:1px solid var(--border) }
+.admin-pill { display:flex; align-items:center; gap:.6rem; padding:.6rem .8rem; background:var(--surface); border-radius:var(--rsm) }
+.admin-avatar { width:28px; height:28px; border-radius:50%; background:linear-gradient(135deg,var(--blue),var(--violet)); display:flex; align-items:center; justify-content:center; font-size:.7rem; font-weight:700; flex-shrink:0 }
+.admin-info { overflow:hidden }
+.admin-name { font-size:.8rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.admin-role { font-size:.7rem; color:var(--muted) }
+.btn-logout { width:100%; margin-top:.7rem; padding:.5rem; border-radius:var(--rsm); background:var(--surface2); color:var(--muted); font-size:.82rem; transition:background var(--tr) }
+.btn-logout:hover { background:rgba(239,68,68,.15); color:var(--red) }
+
+/* ─── MAIN CONTENT ─── */
+.main-content { flex:1; overflow-y:auto }
+.page { display:none; padding:2rem }
+.page.active { display:block }
+
+/* ─── PAGE HEADER ─── */
+.page-header { margin-bottom:1.8rem }
+.page-header h1 { font-family:var(--font-d); font-size:1.6rem; font-weight:700 }
+.page-header p  { color:var(--muted); font-size:.88rem; margin-top:.2rem }
+
+/* ─── STAT CARDS ─── */
+.stats-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; margin-bottom:1.8rem }
+.stat-card {
+  background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:1.2rem 1.4rem; position:relative; overflow:hidden;
+}
+.stat-card::before { content:''; position:absolute; inset:0; opacity:.05; border-radius:var(--radius) }
+.stat-card.blue::before  { background:var(--blue) }
+.stat-card.cyan::before  { background:var(--cyan) }
+.stat-card.green::before { background:var(--green) }
+.stat-card.violet::before{ background:var(--violet) }
+.stat-card.orange::before{ background:var(--orange) }
+.sc-label { font-size:.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; font-weight:600 }
+.sc-value { font-family:var(--font-d); font-size:2rem; font-weight:700; margin:.3rem 0 .1rem; line-height:1 }
+.sc-sub   { font-size:.75rem; color:var(--dim) }
+.sc-icon  { position:absolute; right:1rem; top:50%; transform:translateY(-50%); opacity:.12 }
+
+/* ─── CARDS / PANELS ─── */
+.card {
+  background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius);
+  padding:1.4rem; margin-bottom:1.2rem;
+}
+.card-title { font-family:var(--font-d); font-size:1rem; font-weight:700; margin-bottom:1rem; display:flex; align-items:center; gap:.5rem }
+.card-title svg { opacity:.6 }
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:1.2rem }
+.grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:1.2rem }
+
+/* ─── TABLE ─── */
+.tbl-wrap { overflow-x:auto; border-radius:var(--rsm); border:1px solid var(--border) }
+table { width:100%; border-collapse:collapse; font-size:.85rem }
+thead { background:var(--surface2) }
+th { padding:.7rem 1rem; text-align:left; font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; font-weight:600; border-bottom:1px solid var(--border) }
+td { padding:.75rem 1rem; border-bottom:1px solid var(--border); color:var(--text) }
+tr:last-child td { border-bottom:none }
+tr:hover td { background:var(--surface) }
+.badge { display:inline-flex; align-items:center; padding:.2rem .55rem; border-radius:20px; font-size:.72rem; font-weight:600 }
+.badge.teacher { background:rgba(59,130,246,.15); color:var(--blue-l) }
+.badge.guard   { background:rgba(139,92,246,.15); color:#a78bfa }
+.badge.student { background:rgba(6,182,212,.15); color:var(--cyan) }
+.badge.ok      { background:rgba(34,197,94,.15);  color:var(--green) }
+.badge.dup     { background:rgba(249,115,22,.15); color:var(--orange) }
+.badge.block   { background:rgba(239,68,68,.15);  color:var(--red) }
+
+/* ─── FORM ELEMENTS ─── */
+.field-row { display:grid; grid-template-columns:1fr 1fr; gap:1rem }
+.field-row.cols-3 { grid-template-columns:1fr 1fr 1fr }
+.field { margin-bottom:1rem }
+.field label { display:block; font-size:.77rem; color:var(--muted); margin-bottom:.35rem; font-weight:500; text-transform:uppercase; letter-spacing:.04em }
+.field input, .field select {
+  width:100%; padding:.65rem .9rem; border-radius:var(--rsm);
+  background:var(--surface2); border:1px solid var(--border2); color:var(--text);
+  transition:border-color var(--tr);
+}
+.field input:focus, .field select:focus { border-color:var(--blue) }
+.field input::placeholder { color:var(--dim) }
+.field select option { background:#0f1a32; color:var(--text) }
+.form-group select option { background:#0f1a32; color:var(--text) }
+.btn-add {
+  padding:.65rem 1.4rem; border-radius:var(--rsm);
+  background:linear-gradient(135deg,var(--blue),#1d4ed8);
+  color:#fff; font-weight:600; font-size:.88rem;
+  transition:opacity var(--tr), transform var(--tr); display:inline-flex; align-items:center; gap:.5rem;
+}
+.btn-add:hover { opacity:.88; transform:translateY(-1px) }
+.btn-danger { background:rgba(239,68,68,.15); color:var(--red); border:1px solid rgba(239,68,68,.25); padding:.3rem .65rem; border-radius:var(--rsm); font-size:.78rem; transition:background var(--tr) }
+.btn-danger:hover { background:rgba(239,68,68,.28) }
+.btn-sm { padding:.35rem .8rem; border-radius:var(--rsm); font-size:.78rem; font-weight:600; transition:background var(--tr), opacity var(--tr) }
+.btn-sm.blue { background:rgba(59,130,246,.15); color:var(--blue-l) }
+.btn-sm.blue:hover { background:rgba(59,130,246,.28) }
+.btn-divider { display:flex; gap:.5rem }
+
+/* ─── SECTION TABS ─── */
+.sub-tabs { display:flex; gap:.3rem; margin-bottom:1.4rem; background:var(--surface); padding:.3rem; border-radius:var(--rsm); width:fit-content }
+.sub-tab { padding:.45rem 1rem; border-radius:6px; font-size:.85rem; font-weight:500; color:var(--muted); transition:background var(--tr), color var(--tr) }
+.sub-tab.active { background:var(--bg3); color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,.3) }
+
+/* ─── ANALYTICS ─── */
+.bar-row { display:flex; align-items:center; gap:1rem; margin-bottom:.9rem }
+.bar-label { font-size:.82rem; width:100px; flex-shrink:0 }
+.bar-track { flex:1; height:8px; background:var(--surface2); border-radius:4px; overflow:hidden }
+.bar-fill  { height:100%; border-radius:4px; transition:width .7s cubic-bezier(.4,0,.2,1) }
+.bar-pct   { font-size:.8rem; color:var(--muted); width:36px; text-align:right; flex-shrink:0 }
+
+/* ─── ACTIVITY FEED ─── */
+.act-item { display:flex; align-items:flex-start; gap:.75rem; padding:.7rem 0; border-bottom:1px solid var(--border) }
+.act-item:last-child { border-bottom:none }
+.act-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; margin-top:.45rem }
+.act-dot.g { background:var(--green) }
+.act-dot.b { background:var(--blue) }
+.act-dot.o { background:var(--orange) }
+.act-dot.r { background:var(--red) }
+.act-text  { flex:1; font-size:.85rem }
+.act-time  { font-size:.75rem; color:var(--dim) }
+
+/* ─── ALERT ITEMS ─── */
+.alert-item { display:flex; align-items:center; gap:.8rem; padding:.7rem 0; border-bottom:1px solid var(--border) }
+.alert-item:last-child { border-bottom:none }
+.alert-badge { padding:.2rem .55rem; border-radius:4px; font-size:.7rem; font-weight:700 }
+.alert-badge.warn { background:rgba(239,68,68,.15); color:var(--red) }
+.alert-badge.ok   { background:rgba(34,197,94,.15);  color:var(--green) }
+
+/* ─── DONUT CHART ─── */
+.donut-wrap { display:flex; align-items:center; gap:2rem; flex-wrap:wrap }
+.donut-svg  { width:120px; height:120px; flex-shrink:0 }
+.donut-legend { display:flex; flex-direction:column; gap:.5rem }
+.dl-item { display:flex; align-items:center; gap:.5rem; font-size:.82rem }
+.dl-dot  { width:10px; height:10px; border-radius:50%; flex-shrink:0 }
+
+/* ─── QR CARD ─── */
+.qr-id-card {
+  width:320px; border-radius:14px; overflow:hidden;
+  background:linear-gradient(135deg,#0a1632,#0d2045,#0a1632);
+  border:1px solid rgba(59,130,246,.3);
+}
+.qr-card-header {
+  background:linear-gradient(135deg,#1d4ed8,#0e7490);
+  padding:.9rem 1.1rem; display:flex; justify-content:space-between; align-items:center;
+}
+.school-name { font-weight:800; font-size:.85rem }
+.id-badge    { font-size:.7rem; opacity:.8; font-weight:600 }
+.qr-card-body { display:flex; gap:1.1rem; padding:1.1rem }
+.qr-card-qr  { width:100px; height:100px; background:#fff; border-radius:6px; overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center }
+.qr-card-name{ font-weight:800; font-size:1rem; margin-bottom:.4rem }
+.qr-card-detail { font-size:.75rem; color:var(--muted); margin-bottom:.2rem }
+.qr-card-footer { padding:.7rem 1.1rem; border-top:1px solid rgba(59,130,246,.2); display:flex; justify-content:space-between; align-items:center }
+.adm-num { font-family:monospace; font-size:.72rem; color:var(--blue-l); letter-spacing:.06em }
+.btn-print { padding:.35rem .8rem; border-radius:6px; background:rgba(59,130,246,.15); color:var(--blue-l); font-size:.78rem; font-weight:600; transition:background var(--tr); display:flex; align-items:center; gap:.4rem }
+.btn-print:hover { background:rgba(59,130,246,.28) }
+
+/* ─── EMPTY STATE ─── */
+.empty-state { text-align:center; padding:2.5rem 1rem; color:var(--dim) }
+.empty-state svg { margin:0 auto .8rem; opacity:.35 }
+.empty-state p { font-size:.88rem }
+
+/* ─── TOAST ─── */
+#toast-container { position:fixed; bottom:1.5rem; right:1.5rem; display:flex; flex-direction:column; gap:.5rem; z-index:9999 }
+.toast {
+  display:flex; align-items:center; gap:.65rem; padding:.7rem 1rem;
+  border-radius:var(--rsm); font-size:.85rem; font-weight:500;
+  box-shadow:var(--shadow); animation:slideIn .25s ease;
+  min-width:240px; max-width:360px;
+}
+.toast.success { background:#14532d; border:1px solid #16a34a; color:#86efac }
+.toast.error   { background:#450a0a; border:1px solid #dc2626; color:#fca5a5 }
+.toast.warning { background:#431407; border:1px solid #ea580c; color:#fdba74 }
+.toast.info    { background:#1e3a5f; border:1px solid var(--blue); color:var(--blue-l) }
+.toast.out     { animation:slideOut .25s ease forwards }
+@keyframes slideIn  { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:none} }
+@keyframes slideOut { to{opacity:0;transform:translateX(20px)} }
+
+/* ─── FIREBASE STATUS BADGE ─── */
+.firebase-badge {
+  display:inline-flex; align-items:center; gap:.4rem; padding:.25rem .7rem;
+  border-radius:20px; font-size:.75rem; font-weight:600;
+}
+.firebase-badge.connected    { background:rgba(34,197,94,.12); color:var(--green); border:1px solid rgba(34,197,94,.25) }
+.firebase-badge.disconnected { background:rgba(239,68,68,.12); color:var(--red);   border:1px solid rgba(239,68,68,.25) }
+.firebase-badge .fb-dot { width:6px; height:6px; border-radius:50%; background:currentColor }
+
+/* ─── LOADING SPINNER ─── */
+.spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.2); border-top-color:var(--blue); border-radius:50%; animation:spin .6s linear infinite }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+/* ─── RESPONSIVE ─── */
+@media(max-width:768px){
+  .sidebar{ width:200px }
+  .grid-2,.grid-3{ grid-template-columns:1fr }
+  .field-row,.field-row.cols-3{ grid-template-columns:1fr }
+}
+@media(max-width:560px){
+  .sidebar{ position:fixed; left:-200px; z-index:100; transition:left var(--tr) }
+  .sidebar.open{ left:0 }
+  #dashboard{ flex-direction:column }
+  .page{ padding:1rem }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════ AUTH LOADING OVERLAY ══════════════════════ -->
+<div id="auth-loading" style="position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:1rem">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;width:28px;height:28px">
+    <span style="background:var(--blue);border-radius:3px"></span>
+    <span style="background:var(--blue);border-radius:3px"></span>
+    <span style="background:var(--blue);border-radius:3px"></span>
+    <span style="background:var(--blue);border-radius:3px"></span>
+  </div>
+  <div style="font-family:var(--font-d);font-size:.9rem;color:var(--muted)">EduScan</div>
+</div>
+
+<!-- ══════════════════════ LOGIN SCREEN ══════════════════════ -->
+<div id="login-screen" class="hidden">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="brand-icon">
+        <span class="qr-dot"></span><span class="qr-dot"></span>
+        <span class="qr-dot"></span><span class="qr-dot"></span>
+      </div>
+      <span class="brand-text">EduScan</span>
+    </div>
+    <div class="login-title">Admin Portal</div>
+    <p class="login-sub">Sign in with your Firebase admin account</p>
+    <div class="form-group">
+      <label>Admin Email</label>
+      <input type="email" id="login-email" placeholder="admin@school.edu.in" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="login-pass" placeholder="••••••••">
+    </div>
+    <button class="btn-primary" onclick="doLogin()" id="loginBtn">Sign In as Admin</button>
+    <div class="login-error" id="loginError"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════ DASHBOARD ══════════════════════ -->
+<div id="dashboard" class="hidden">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sb-brand">
+      <div class="brand-icon">
+        <span class="qr-dot"></span><span class="qr-dot"></span>
+        <span class="qr-dot"></span><span class="qr-dot"></span>
+      </div>
+      <span class="brand-text">EduScan</span>
+    </div>
+
+    <div class="sb-section">Overview</div>
+    <div class="sb-link active" onclick="showPage('overview')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </div>
+    <div class="sb-link" onclick="showPage('analytics')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Analytics
+    </div>
+
+    <div class="sb-section">Management</div>
+    <div class="sb-link" onclick="showPage('students')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      Students
+    </div>
+    <div class="sb-link" onclick="showPage('staff')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Staff Accounts
+    </div>
+
+    <div class="sb-section">Logs</div>
+    <div class="sb-link" onclick="showPage('gatelog')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Gate Logs
+    </div>
+    <div class="sb-link" onclick="showPage('classlog')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      Class Logs
+    </div>
+
+    <div class="sb-footer">
+      <div class="admin-pill">
+        <div class="admin-avatar">A</div>
+        <div class="admin-info">
+          <div class="admin-name" id="adminEmailDisplay">admin</div>
+          <div class="admin-role">Super Admin</div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;margin-right:.3rem"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Sign Out
+      </button>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main-content">
+
+    <!-- ── OVERVIEW ── -->
+    <div class="page active" id="page-overview">
+      <div class="page-header">
+        <h1>Dashboard Overview</h1>
+        <p>Live summary of today's EduScan activity
+          <span class="firebase-badge connected" id="fbStatus">
+            <span class="fb-dot"></span> Firebase Connected
+          </span>
+        </p>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card blue">
+          <div class="sc-label">Total Students</div>
+          <div class="sc-value" id="stat-students">—</div>
+          <div class="sc-sub">Registered in system</div>
+          <div class="sc-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
+        </div>
+        <div class="stat-card cyan">
+          <div class="sc-label">Gate Entries Today</div>
+          <div class="sc-value" id="stat-gate">—</div>
+          <div class="sc-sub">Verified at gate</div>
+          <div class="sc-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        </div>
+        <div class="stat-card green">
+          <div class="sc-label">Attendance Confirmed</div>
+          <div class="sc-value" id="stat-class">—</div>
+          <div class="sc-sub">Both stages complete</div>
+          <div class="sc-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+        </div>
+        <div class="stat-card violet">
+          <div class="sc-label">Staff Accounts</div>
+          <div class="sc-value" id="stat-staff">—</div>
+          <div class="sc-sub">Teachers + Guards</div>
+          <div class="sc-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Recent Activity
+          </div>
+          <div id="overview-activity">
+            <div class="empty-state"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/></svg><p>Loading activity…</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+            Absentee Alerts
+          </div>
+          <div id="overview-alerts">
+            <div class="empty-state"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg><p>All students present!</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ANALYTICS ── -->
+    <div class="page" id="page-analytics">
+      <div class="page-header">
+        <h1>Analytics</h1>
+        <p>Attendance trends and class-wise breakdown</p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Class-wise Attendance</div>
+          <div id="analytics-bars"><p class="empty-state" style="padding:1rem">Loading…</p></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Overall Attendance Rate</div>
+          <div class="donut-wrap">
+            <svg class="donut-svg" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="18"/>
+              <circle id="donutFill" cx="60" cy="60" r="50" fill="none"
+                stroke="var(--blue)" stroke-width="18"
+                stroke-dasharray="0 314" stroke-linecap="round"
+                transform="rotate(-90 60 60)" style="transition:stroke-dasharray .7s ease"/>
+              <text id="donutPct" x="60" y="65" text-anchor="middle" font-size="20" font-weight="700" fill="#f0f6ff" font-family="Syne,sans-serif">0%</text>
+            </svg>
+            <div class="donut-legend">
+              <div class="dl-item"><div class="dl-dot" style="background:var(--blue)"></div><span>Present</span></div>
+              <div class="dl-item"><div class="dl-dot" style="background:rgba(255,255,255,.1)"></div><span>Absent</span></div>
+              <div class="dl-item" id="donutDetail" style="font-size:.78rem;color:var(--muted)"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Weekly Trend</div>
+        <div id="trend-chart" style="display:flex;align-items:flex-end;gap:.6rem;height:120px;padding:.5rem 0"></div>
+      </div>
+    </div>
+
+    <!-- ── STUDENTS ── -->
+    <div class="page" id="page-students">
+      <div class="page-header">
+        <h1>Student Management</h1>
+        <p>Register students — data saves directly to Firebase Firestore</p>
+      </div>
+
+      <div class="sub-tabs">
+        <div class="sub-tab active" onclick="switchSubTab(this,'reg-form')">Register Student</div>
+        <div class="sub-tab" onclick="switchSubTab(this,'reg-list')">All Students</div>
+      </div>
+
+      <!-- Register form -->
+      <div id="reg-form">
+        <div class="card">
+          <div class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+            New Student Registration
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Full Name *</label><input id="sf-name" placeholder="Aryan Kapoor"></div>
+            <div class="field"><label>Admission No. *</label><input id="sf-admission" placeholder="ADM2024001"></div>
+          </div>
+          <div class="field-row cols-3">
+            <div class="field"><label>Class *</label>
+              <select id="sf-class">
+                <option value="">Select</option>
+                <option>I</option><option>II</option><option>III</option><option>IV</option>
+                <option>V</option><option>VI</option><option>VII</option><option>VIII</option>
+                <option>IX</option><option>X</option><option>XI</option><option>XII</option>
+              </select>
+            </div>
+            <div class="field"><label>Section *</label>
+              <select id="sf-section">
+                <option value="">Select</option>
+                <option>D</option><option>P</option><option>S</option>
+              </select>
+            </div>
+            <div class="field"><label>Roll No. *</label><input id="sf-roll" placeholder="01"></div>
+          </div>
+          <div class="field"><label>Address</label><input id="sf-address" placeholder="12 Lake View, Kolkata"></div>
+          <div class="field-row">
+            <div class="field"><label>Parent Phone 1</label><input id="sf-phone1" placeholder="+91 98765 43210"></div>
+            <div class="field"><label>Parent Phone 2</label><input id="sf-phone2" placeholder="+91 98765 11111"></div>
+          </div>
+          <button class="btn-add" onclick="registerStudent()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Register & Generate QR
+          </button>
+        </div>
+
+        <!-- QR Preview -->
+        <div id="qr-preview-wrap" class="hidden">
+          <div class="card-title" style="margin-bottom:.8rem">Generated QR Identity Card</div>
+          <div id="qr-preview"></div>
+        </div>
+      </div>
+
+      <!-- Student list -->
+      <div id="reg-list" class="hidden">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.8rem;margin-bottom:1rem">
+            <div class="card-title" style="margin:0">All Registered Students</div>
+            <div class="sub-tabs" style="margin:0" id="section-filter-tabs">
+              <div class="sub-tab active" onclick="filterBySection(this,'all')">All</div>
+              <div class="sub-tab" onclick="filterBySection(this,'D')">Section D</div>
+              <div class="sub-tab" onclick="filterBySection(this,'P')">Section P</div>
+              <div class="sub-tab" onclick="filterBySection(this,'S')">Section S</div>
+            </div>
+          </div>
+          <div id="section-teacher-info" style="display:none;margin-bottom:.9rem;padding:.55rem .9rem;border-radius:var(--rsm);background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.18);font-size:.82rem;color:var(--blue-l)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="display:inline;margin-right:.35rem;vertical-align:middle"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            <span id="section-teacher-name">—</span>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Adm. No.</th><th>Class</th><th>Roll</th><th>Phone</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="students-tbody">
+                <tr><td colspan="6" style="text-align:center;color:var(--dim);padding:2rem">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div id="qr-preview-wrap" class="hidden">
+          <div class="card-title" style="margin-bottom:.8rem">Generated QR Identity Card</div>
+          <div id="qr-preview"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── STAFF ACCOUNTS ── -->
+    <div class="page" id="page-staff">
+      <div class="page-header">
+        <h1>Staff Account Management</h1>
+        <p>Add teachers and guards — credentials saved to Firebase</p>
+      </div>
+
+      <div class="sub-tabs">
+        <div class="sub-tab active" onclick="switchSubTab(this,'teacher-form')">Teachers</div>
+        <div class="sub-tab" onclick="switchSubTab(this,'guard-form')">Guards</div>
+        <div class="sub-tab" onclick="switchSubTab(this,'all-staff')">All Staff</div>
+      </div>
+
+      <!-- Teacher form -->
+      <div id="teacher-form">
+        <div class="card">
+          <div class="card-title">Add Teacher Account</div>
+          <div class="field-row">
+            <div class="field"><label>Full Name *</label><input id="t-name" placeholder="Ms. Sharma"></div>
+            <div class="field"><label>School Email *</label><input id="t-email" type="email" placeholder="sharma@school.edu.in"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Password *</label><input id="t-pass" type="password" placeholder="Min 8 chars"></div>
+            <div class="field"><label>Subject</label><input id="t-subject" placeholder="Mathematics"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Assigned Class</label>
+              <select id="t-class">
+                <option value="">Select Class</option>
+                <option>I</option><option>II</option><option>III</option><option>IV</option>
+                <option>V</option><option>VI</option><option>VII</option><option>VIII</option>
+                <option>IX</option><option>X</option><option>XI</option><option>XII</option>
+              </select>
+            </div>
+            <div class="field"><label>Assigned Section</label>
+              <select id="t-section">
+                <option value="">Select Section</option>
+                <option>D</option><option>P</option><option>S</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn-add" onclick="addTeacher()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Teacher
+          </button>
+        </div>
+      </div>
+
+      <!-- Guard form -->
+      <div id="guard-form" class="hidden">
+        <div class="card">
+          <div class="card-title">Add Guard Account</div>
+          <div class="field-row">
+            <div class="field"><label>Full Name *</label><input id="g-name" placeholder="Ramesh Kumar"></div>
+            <div class="field"><label>Guard ID *</label><input id="g-id" placeholder="GRD-001"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>4-Digit PIN *</label><input id="g-pin" type="password" maxlength="4" placeholder="••••"></div>
+            <div class="field"><label>Shift</label>
+              <select id="g-shift">
+                <option>Morning</option><option>Afternoon</option><option>Night</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn-add" onclick="addGuard()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Guard
+          </button>
+        </div>
+      </div>
+
+      <!-- All staff list -->
+      <div id="all-staff" class="hidden">
+        <div class="card">
+          <div class="card-title">All Staff Members</div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Role</th><th>Identifier</th><th>Extra</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="staff-tbody">
+                <tr><td colspan="5" style="text-align:center;color:var(--dim);padding:2rem">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── GATE LOGS ── -->
+    <div class="page" id="page-gatelog">
+      <div class="page-header">
+        <h1>Gate Scan Logs</h1>
+        <p>All gate entry events recorded in Firebase</p>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+          <div class="card-title" style="margin:0">Today's Gate Events</div>
+          <button class="btn-sm blue" onclick="loadGateLogs()">↻ Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>Student</th><th>Adm. No.</th><th>Class</th><th>Time</th><th>Status</th></tr>
+            </thead>
+            <tbody id="gate-tbody">
+              <tr><td colspan="5" style="text-align:center;color:var(--dim);padding:2rem">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CLASS LOGS ── -->
+    <div class="page" id="page-classlog">
+      <div class="page-header">
+        <h1>Classroom Attendance Logs</h1>
+        <p>All teacher-confirmed attendance records from Firebase</p>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+          <div class="card-title" style="margin:0">Today's Classroom Events</div>
+          <button class="btn-sm blue" onclick="loadClassLogs()">↻ Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>Student</th><th>Adm. No.</th><th>Class</th><th>Gate Time</th><th>Class Time</th><th>Status</th></tr>
+            </thead>
+            <tbody id="class-tbody">
+              <tr><td colspan="6" style="text-align:center;color:var(--dim);padding:2rem">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- TOAST -->
+<div id="toast-container"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════
+   EduScan Admin — admin.js (inline)
+   All Firebase calls use window.FS exposed by the module
+   ══════════════════════════════════════════════════════════ */
+
+'use strict';
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/* ── Wait for Firebase module to initialise ── */
+function waitFS(cb, tries = 0) {
+  if (window.FS) { cb(); }
+  else if (tries < 40) { setTimeout(() => waitFS(cb, tries + 1), 150); }
+  else { showToast('Firebase SDK failed to load. Check your config.', 'error'); }
+}
+
+/* ─── LOGIN ─── */
+async function doLogin() {
+  waitFS(async () => {
+    const email = document.getElementById('login-email').value.trim();
+    const pass  = document.getElementById('login-pass').value;
+    const errEl = document.getElementById('loginError');
+    const btn   = document.getElementById('loginBtn');
+    errEl.textContent = '';
+    btn.innerHTML = '<span class="spinner"></span> Signing in…';
+    btn.disabled = true;
+    try {
+      await window.FS.signInWithEmailAndPassword(window.FS.auth, email, pass);
+      // onAuthStateChanged will handle redirect
+    } catch (e) {
+      errEl.textContent = friendlyAuthError(e.code);
+      btn.innerHTML = 'Sign In as Admin';
+      btn.disabled = false;
+    }
+  });
+}
+
+function friendlyAuthError(code) {
+  const map = {
+    'auth/user-not-found': 'No admin account found for this email.',
+    'auth/wrong-password': 'Incorrect password.',
+    'auth/invalid-email':  'Please enter a valid email.',
+    'auth/too-many-requests': 'Too many attempts. Try again later.',
+  };
+  return map[code] || 'Sign-in failed. Check your credentials.';
+}
+
+async function doLogout() {
+  waitFS(async () => {
+    await window.FS.signOut(window.FS.auth);
+    showToast('Signed out', 'info');
+  });
+}
+
+/* ─── LOAD ALL DATA ON LOGIN ─── */
+async function loadAllData() {
+  await Promise.all([
+    loadStats(),
+    loadOverviewActivity(),
+    loadAbsenteeAlerts(),
+    loadStudentsTable(),
+    loadStaffTable(),
+    loadGateLogs(),
+    loadClassLogs(),
+    loadAnalytics(),
+  ]);
+}
+
+/* ─── NAV ─── */
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sb-link').forEach(l => l.classList.remove('active'));
+  document.getElementById(`page-${name}`).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+function switchSubTab(el, targetId) {
+  const tabs = el.closest('.sub-tabs');
+  tabs.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  // Hide all sibling panels
+  const allPanels = ['reg-form','reg-list','teacher-form','guard-form','all-staff'];
+  allPanels.forEach(id => { const el = document.getElementById(id); if(el) el.classList.add('hidden'); });
+  document.getElementById(targetId).classList.remove('hidden');
+}
+
+/* ════════════════════════════════════════════════
+   FIREBASE READS
+   ════════════════════════════════════════════════ */
+
+async function fsGetAll(colName) {
+  const snap = await window.FS.getDocs(window.FS.collection(window.FS.db, colName));
+  return snap.docs.map(d => ({ _id: d.id, ...d.data() }));
+}
+
+async function fsGetToday(colName) {
+  const q = window.FS.query(
+    window.FS.collection(window.FS.db, colName),
+    window.FS.where('date', '==', today())
+  );
+  const snap = await window.FS.getDocs(q);
+  return snap.docs.map(d => ({ _id: d.id, ...d.data() }));
+}
+
+/* ─── STATS ─── */
+async function loadStats() {
+  try {
+    const [students, staff, gate, cls] = await Promise.all([
+      fsGetAll('students'),
+      fsGetAll('staff'),
+      fsGetToday('gateLogs'),
+      fsGetToday('classLogs'),
+    ]);
+    document.getElementById('stat-students').textContent = students.length;
+    document.getElementById('stat-staff').textContent    = staff.length;
+    document.getElementById('stat-gate').textContent     = gate.filter(l => l.status === 'ok').length;
+    document.getElementById('stat-class').textContent    = cls.filter(l => l.status === 'ok').length;
+  } catch(e) { console.error('Stats error', e); }
+}
+
+/* ─── OVERVIEW ACTIVITY ─── */
+async function loadOverviewActivity() {
+  try {
+    const [gate, cls] = await Promise.all([fsGetToday('gateLogs'), fsGetToday('classLogs')]);
+    const all = [
+      ...gate.map(l => ({ dot: l.status === 'ok' ? 'g' : 'o', text: `${l.studentName} — Gate ${l.status === 'ok' ? 'Verified' : 'Duplicate'}`, time: l.time })),
+      ...cls.map(l  => ({ dot: l.status === 'ok' ? 'b' : 'r', text: `${l.studentName} — ${l.status === 'ok' ? 'Attendance Confirmed' : 'Blocked'}`, time: l.time })),
+    ].sort((a,b) => b.time > a.time ? 1 : -1).slice(0, 10);
+
+    const el = document.getElementById('overview-activity');
+    if (!all.length) { el.innerHTML = '<div class="empty-state"><p>No activity today yet</p></div>'; return; }
+    el.innerHTML = all.map(i => `
+      <div class="act-item">
+        <div class="act-dot ${i.dot}"></div>
+        <div class="act-text">${i.text}<div class="act-time">${i.time}</div></div>
+      </div>
+    `).join('');
+  } catch(e) { console.error(e); }
+}
+
+/* ─── ABSENTEE ALERTS ─── */
+async function loadAbsenteeAlerts() {
+  try {
+    const [students, cls] = await Promise.all([fsGetAll('students'), fsGetToday('classLogs')]);
+    const confirmedIds = new Set(cls.filter(l => l.status === 'ok').map(l => l.studentId));
+    const absent = students.filter(s => !confirmedIds.has(s.id || s._id));
+    const el = document.getElementById('overview-alerts');
+    if (!absent.length) {
+      el.innerHTML = '<div class="empty-state"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg><p>All students confirmed present!</p></div>';
+      return;
+    }
+    el.innerHTML = absent.slice(0,8).map(s => `
+      <div class="alert-item">
+        <span class="alert-badge warn">ABSENT</span>
+        <div><div style="font-size:.85rem;font-weight:600">${s.name}</div>
+          <div style="font-size:.75rem;color:var(--muted)">Class ${s.class}-${s.section}</div></div>
+      </div>
+    `).join('');
+  } catch(e) { console.error(e); }
+}
+
+/* ─── STUDENTS TABLE ─── */
+async function loadStudentsTable() {
+  try {
+    const students = await fsGetAll('students');
+    window._allStudents = students;
+    const activeTab = document.querySelector('#section-filter-tabs .sub-tab.active');
+    const section = activeTab ? (activeTab.dataset.section || 'all') : 'all';
+    renderStudentsTable(students, section);
+  } catch(e) { console.error(e); }
+}
+
+function renderStudentsTable(students, section) {
+  const tbody = document.getElementById('students-tbody');
+  const filtered = section === 'all' ? students : students.filter(s => s.section === section);
+  const infoEl = document.getElementById('section-teacher-info');
+  const nameEl = document.getElementById('section-teacher-name');
+  if (section === 'all') {
+    infoEl.style.display = 'none';
+  } else {
+    const staff = window._allStaff || [];
+    const teacher = staff.find(u => u.role === 'teacher' && u.section === section);
+    infoEl.style.display = 'block';
+    nameEl.textContent = teacher
+      ? `Section ${section} — Class Teacher: ${teacher.name}${teacher.class ? ' (Class ' + teacher.class + ')' : ''}`
+      : `Section ${section} — No teacher assigned yet`;
+  }
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:2rem">${section === 'all' ? 'No students registered yet' : 'No students in Section ' + section}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(s => `
+    <tr>
+      <td>${s.name}</td>
+      <td><code style="font-size:.78rem;color:var(--blue-l)">${s.admission}</code></td>
+      <td><span class="badge student">Class ${s.class}-${s.section}</span></td>
+      <td>${s.roll}</td>
+      <td style="font-size:.8rem;color:var(--muted)">${s.phone1 || '—'}</td>
+      <td><div class="btn-divider">
+        <button class="btn-sm blue" onclick="previewStudentQR('${s._id}')">QR Card</button>
+        <button class="btn-danger" onclick="deleteStudent('${s._id}','${s.name}')">Remove</button>
+      </div></td>
+    </tr>
+  `).join('');
+}
+
+function filterBySection(el, section) {
+  document.querySelectorAll('#section-filter-tabs .sub-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  el.dataset.section = section;
+  renderStudentsTable(window._allStudents || [], section);
+  document.getElementById('qr-preview-wrap').classList.add('hidden');
+}
+
+/* ─── STAFF TABLE ─── */
+async function loadStaffTable() {
+  try {
+    const staff = await fsGetAll('staff');
+    window._allStaff = staff;
+    const tbody = document.getElementById('staff-tbody');
+    if (!staff.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--dim);padding:2rem">No staff accounts yet</td></tr>'; return;
+    }
+    tbody.innerHTML = staff.map(u => `
+      <tr>
+        <td>${u.name}</td>
+        <td><span class="badge ${u.role === 'teacher' ? 'teacher' : 'guard'}">${u.role === 'teacher' ? 'Teacher' : 'Guard'}</span></td>
+        <td style="font-size:.82rem;color:var(--muted)">${u.email || u.guardId || '—'}</td>
+        <td style="font-size:.8rem;color:var(--dim)">${u.subject || u.shift || '—'}</td>
+        <td><button class="btn-danger" onclick="deleteStaff('${u._id}','${u.name}')">Remove</button></td>
+      </tr>
+    `).join('');
+  } catch(e) { console.error(e); }
+}
+
+/* ─── GATE LOGS ─── */
+async function loadGateLogs() {
+  try {
+    const logs = await fsGetToday('gateLogs');
+    const tbody = document.getElementById('gate-tbody');
+    if (!logs.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--dim);padding:2rem">No gate scans today</td></tr>'; return;
+    }
+    tbody.innerHTML = [...logs].sort((a,b) => b.time > a.time ? 1 : -1).map(l => `
+      <tr>
+        <td>${l.studentName}</td>
+        <td><code style="font-size:.78rem;color:var(--blue-l)">${l.admission || '—'}</code></td>
+        <td>${l.class ? `Class ${l.class}-${l.section}` : '—'}</td>
+        <td>${l.time}</td>
+        <td><span class="badge ${l.status === 'ok' ? 'ok' : l.status === 'dup' ? 'dup' : 'block'}">${l.status === 'ok' ? 'Verified' : l.status === 'dup' ? 'Duplicate' : 'Blocked'}</span></td>
+      </tr>
+    `).join('');
+  } catch(e) { console.error(e); }
+}
+
+/* ─── CLASS LOGS ─── */
+async function loadClassLogs() {
+  try {
+    const logs = await fsGetToday('classLogs');
+    const tbody = document.getElementById('class-tbody');
+    if (!logs.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:2rem">No classroom scans today</td></tr>'; return;
+    }
+    tbody.innerHTML = [...logs].sort((a,b) => b.time > a.time ? 1 : -1).map(l => `
+      <tr>
+        <td>${l.studentName}</td>
+        <td><code style="font-size:.78rem;color:var(--blue-l)">${l.admission || '—'}</code></td>
+        <td>${l.class ? `Class ${l.class}-${l.section}` : '—'}</td>
+        <td style="color:var(--muted)">${l.gateTime || '—'}</td>
+        <td>${l.time}</td>
+        <td><span class="badge ${l.status === 'ok' ? 'ok' : l.status === 'block' ? 'block' : 'dup'}">${l.status === 'ok' ? 'Confirmed' : l.status === 'block' ? 'Blocked' : 'Duplicate'}</span></td>
+      </tr>
+    `).join('');
+  } catch(e) { console.error(e); }
+}
+
+/* ─── ANALYTICS ─── */
+async function loadAnalytics() {
+  try {
+    const [students, cls] = await Promise.all([fsGetAll('students'), fsGetToday('classLogs')]);
+    const confirmedIds = new Set(cls.filter(l => l.status === 'ok').map(l => l.studentId));
+    const total = students.length;
+    const present = students.filter(s => confirmedIds.has(s.id || s._id)).length;
+    const pct = total ? Math.round((present / total) * 100) : 0;
+
+    // Donut
+    const circ = 2 * Math.PI * 50;
+    document.getElementById('donutFill').style.strokeDasharray = `${(pct/100)*circ} ${circ}`;
+    document.getElementById('donutPct').textContent = pct + '%';
+    document.getElementById('donutDetail').textContent = `${present} / ${total} students`;
+
+    // Class bars
+    const classes = [...new Set(students.map(s => `${s.class}-${s.section}`))];
+    const barsEl = document.getElementById('analytics-bars');
+    if (!classes.length) { barsEl.innerHTML = '<p style="color:var(--dim);font-size:.85rem">No students registered</p>'; return; }
+    const colors = ['var(--blue)','var(--cyan)','var(--violet)','var(--green)','var(--orange)'];
+    barsEl.innerHTML = classes.map((cls2, i) => {
+      const inClass = students.filter(s => `${s.class}-${s.section}` === cls2);
+      const conf = inClass.filter(s => confirmedIds.has(s.id || s._id)).length;
+      const p = inClass.length ? Math.round((conf / inClass.length) * 100) : 0;
+      return `<div class="bar-row">
+        <span class="bar-label">Class ${cls2}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${colors[i%colors.length]}"></div></div>
+        <span class="bar-pct">${p}%</span>
+      </div>`;
+    }).join('');
+
+    // Trend chart (last 7 days placeholder — real impl would query Firestore per day)
+    const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Today'];
+    const vals = [82,88,79,91,85,75,pct];
+    const max  = Math.max(...vals);
+    document.getElementById('trend-chart').innerHTML = days.map((d,i) => `
+      <div style="display:flex;flex-direction:column;align-items:center;gap:.4rem;flex:1">
+        <div style="width:100%;border-radius:4px 4px 0 0;background:${i===6?'var(--cyan)':'var(--blue)'};opacity:${i===6?1:.55};height:${Math.round((vals[i]/max)*100)}%;transition:height .7s ease"></div>
+        <span style="font-size:.7rem;color:var(--muted)">${d}</span>
+      </div>
+    `).join('');
+  } catch(e) { console.error(e); }
+}
+
+/* ════════════════════════════════════════════════
+   FIREBASE WRITES
+   ════════════════════════════════════════════════ */
+
+/* ─── REGISTER STUDENT → Firestore /students ─── */
+async function registerStudent() {
+  const name      = document.getElementById('sf-name').value.trim();
+  const admission = document.getElementById('sf-admission').value.trim();
+  const cls       = document.getElementById('sf-class').value;
+  const section   = document.getElementById('sf-section').value;
+  const roll      = document.getElementById('sf-roll').value.trim();
+  const address   = document.getElementById('sf-address').value.trim();
+  const phone1    = document.getElementById('sf-phone1').value.trim();
+  const phone2    = document.getElementById('sf-phone2').value.trim();
+
+  if (!name || !admission || !cls || !section || !roll) {
+    showToast('Fill in all required fields', 'error'); return;
+  }
+  waitFS(async () => {
+    try {
+      const studentId = `EDU-${admission}`;
+      // Use admission number as Firestore doc ID to prevent duplicates
+      const docRef = window.FS.doc(window.FS.db, 'students', admission);
+      await window.FS.setDoc(docRef, {
+        id: studentId, name, admission, class: cls, section, roll,
+        address, phone1, phone2,
+        registeredAt: window.FS.serverTimestamp()
+      });
+      showToast(`Student "${name}" saved to Firebase!`, 'success');
+      // Generate QR preview
+      renderQRPreview({ id: studentId, name, class: cls, section, roll, admission, address });
+      document.getElementById('qr-preview-wrap').classList.remove('hidden');
+      // Clear form
+      ['sf-name','sf-admission','sf-roll','sf-address','sf-phone1','sf-phone2'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('sf-class').value = '';
+      document.getElementById('sf-section').value = '';
+      await loadStats();
+    } catch(e) {
+      if (e.code === 'permission-denied') showToast('Firebase permission denied. Check Firestore rules.', 'error');
+      else showToast('Error: ' + e.message, 'error');
+    }
+  });
+}
+
+/* ─── ADD TEACHER → Firestore /staff ─── */
+async function addTeacher() {
+  const name    = document.getElementById('t-name').value.trim();
+  const email   = document.getElementById('t-email').value.trim().toLowerCase();
+  const pass    = document.getElementById('t-pass').value;
+  const subject = document.getElementById('t-subject').value.trim();
+  const cls     = document.getElementById('t-class').value;
+  const section = document.getElementById('t-section').value;
+  if (!name || !email || !pass) { showToast('Fill in all required fields', 'error'); return; }
+  if (pass.length < 6) { showToast('Password must be at least 6 characters', 'error'); return; }
+  waitFS(async () => {
+    try {
+      await window.FS.addDoc(window.FS.collection(window.FS.db, 'staff'), {
+        name, email, password: pass, subject, class: cls, section, role: 'teacher',
+        createdAt: window.FS.serverTimestamp()
+      });
+      showToast(`Teacher "${name}" added to Firebase!`, 'success');
+      ['t-name','t-email','t-pass','t-subject'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('t-class').value = '';
+      document.getElementById('t-section').value = '';
+      await loadStaffTable();
+      await loadStats();
+    } catch(e) { showToast('Error: ' + e.message, 'error'); }
+  });
+}
+
+/* ─── ADD GUARD → Firestore /staff ─── */
+async function addGuard() {
+  const name  = document.getElementById('g-name').value.trim();
+  const gid   = document.getElementById('g-id').value.trim().toUpperCase();
+  const pin   = document.getElementById('g-pin').value;
+  const shift = document.getElementById('g-shift').value;
+  if (!name || !gid || !pin) { showToast('Fill in all required fields', 'error'); return; }
+  if (!/^\d{4}$/.test(pin)) { showToast('PIN must be exactly 4 digits', 'error'); return; }
+  waitFS(async () => {
+    try {
+      await window.FS.addDoc(window.FS.collection(window.FS.db, 'staff'), {
+        name, guardId: gid, pin, shift, role: 'guard',
+        createdAt: window.FS.serverTimestamp()
+      });
+      showToast(`Guard "${name}" added to Firebase!`, 'success');
+      ['g-name','g-id','g-pin'].forEach(id => document.getElementById(id).value = '');
+      await loadStaffTable();
+      await loadStats();
+    } catch(e) { showToast('Error: ' + e.message, 'error'); }
+  });
+}
+
+/* ─── DELETE STUDENT ─── */
+async function deleteStudent(docId, name) {
+  if (!confirm(`Remove ${name} from the system? This cannot be undone.`)) return;
+  waitFS(async () => {
+    try {
+      await window.FS.deleteDoc(window.FS.doc(window.FS.db, 'students', docId));
+      showToast(`${name} removed`, 'warning');
+      await loadStudentsTable();
+      await loadStats();
+    } catch(e) { showToast('Error: ' + e.message, 'error'); }
+  });
+}
+
+/* ─── DELETE STAFF ─── */
+async function deleteStaff(docId, name) {
+  if (!confirm(`Remove ${name} from staff?`)) return;
+  waitFS(async () => {
+    try {
+      await window.FS.deleteDoc(window.FS.doc(window.FS.db, 'staff', docId));
+      showToast(`${name} removed`, 'warning');
+      await loadStaffTable();
+      await loadStats();
+    } catch(e) { showToast('Error: ' + e.message, 'error'); }
+  });
+}
+
+/* ─── QR PREVIEW ─── */
+function previewStudentQR(docId) {
+  const s = (window._allStudents || []).find(st => st._id === docId);
+  if (!s) { showToast('Student not found', 'error'); return; }
+  renderQRPreview(s);
+  document.getElementById('qr-preview-wrap').classList.remove('hidden');
+  switchSubTab(document.querySelector('#page-students .sub-tab'), 'reg-form');
+  window.scrollTo({ top: document.getElementById('qr-preview-wrap').offsetTop - 80, behavior: 'smooth' });
+}
+
+function renderQRPreview(student) {
+  const wrap = document.getElementById('qr-preview');
+  wrap.innerHTML = '';
+  const card = document.createElement('div');
+  card.className = 'qr-id-card';
+  card.id = 'qr-card-inner';
+  card.innerHTML = `
+    <div class="qr-card-header">
+      <span class="school-name">EduScan School System</span>
+      <span class="id-badge">STUDENT ID</span>
+    </div>
+    <div class="qr-card-body">
+      <div class="qr-card-qr" id="gen-qr-wrap"></div>
+      <div>
+        <div class="qr-card-name">${student.name}</div>
+        <div class="qr-card-detail"><strong>Class:</strong> ${student.class} — ${student.section}</div>
+        <div class="qr-card-detail"><strong>Roll:</strong> ${student.roll}</div>
+        <div class="qr-card-detail"><strong>Adm:</strong> ${student.admission}</div>
+        <div class="qr-card-detail" style="margin-top:.4rem;font-size:.7rem;color:var(--dim)">${student.address || ''}</div>
+      </div>
+    </div>
+    <div class="qr-card-footer">
+      <span class="adm-num">${student.id}</span>
+      <button class="btn-print" onclick="printQRCard()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print
+      </button>
+    </div>
+  `;
+  wrap.appendChild(card);
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(document.getElementById('gen-qr-wrap'), {
+      text: student.id, width: 90, height: 90,
+      colorDark: '#000000', colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.H
+    });
+  }
+}
+
+function printQRCard() {
+  const card = document.getElementById('qr-card-inner');
+  if (!card) return;
+  const qrCanvas = card.querySelector('canvas');
+  const qrSrc = qrCanvas ? qrCanvas.toDataURL() : '';
+  const clone = card.cloneNode(true);
+  if (qrSrc) {
+    const imgWrap = clone.querySelector('#gen-qr-wrap');
+    if (imgWrap) imgWrap.innerHTML = `<img src="${qrSrc}" style="width:90px;height:90px;">`;
+  }
+  const w = window.open('', '_blank');
+  w.document.write(`<html><head><title>EduScan QR Card</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+      body{margin:0;background:#060c1a;display:flex;align-items:center;justify-content:center;height:100vh;font-family:'DM Sans',sans-serif;color:#f0f6ff}
+      .qr-id-card{width:320px;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#0a1632,#0d2045);border:1px solid rgba(59,130,246,.3)}
+      .qr-card-header{background:linear-gradient(135deg,#1d4ed8,#0e7490);padding:.9rem 1.1rem;display:flex;justify-content:space-between;align-items:center}
+      .school-name{font-weight:800;font-size:.85rem}.id-badge{font-size:.7rem;opacity:.8;font-weight:600}
+      .qr-card-body{display:flex;gap:1.1rem;padding:1.1rem}
+      .qr-card-qr{width:100px;height:100px;background:#fff;border-radius:6px;overflow:hidden;flex-shrink:0}
+      .qr-card-qr img{width:100%;height:100%;display:block}
+      .qr-card-name{font-weight:800;font-size:1rem;margin-bottom:.4rem}
+      .qr-card-detail{font-size:.75rem;color:rgba(240,246,255,.7);margin-bottom:.2rem}
+      .qr-card-detail strong{color:#f0f6ff}
+      .qr-card-footer{padding:.7rem 1.1rem;border-top:1px solid rgba(59,130,246,.2);display:flex;justify-content:space-between;align-items:center}
+      .adm-num{font-family:monospace;font-size:.72rem;color:#60a5fa;letter-spacing:.06em}
+      .btn-print{display:none}
+    <\/style><\/head><body>${clone.outerHTML}<\/body><\/html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 400);
+}
+
+/* ─── TOAST ─── */
+function showToast(msg, type = 'info', dur = 3500) {
+  const container = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  const icons = {
+    success: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>',
+    error:   '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    warning: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>',
+    info:    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12.01" y2="16"/><line x1="12" y1="8" x2="12" y2="12"/></svg>',
+  };
+  t.innerHTML = `${icons[type]||''}<span>${msg}</span>`;
+  container.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, dur);
+}
+
+// Enter key on login
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !document.getElementById('login-screen').classList.contains('hidden')) {
+    doLogin();
+  }
+});
+</script>
+</body>
+</html>
